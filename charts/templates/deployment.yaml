@@ -1,61 +1,165 @@
+# ════════════════════════════════
+# cast-db (Postgres)
+# ════════════════════════════════
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "fastapiapp.fullname" . }}
-  labels:
-    {{- include "fastapiapp.labels" . | nindent 4 }}
+  name: cast-db
+  namespace: {{ .Release.Namespace }}
 spec:
-  {{- if not .Values.autoscaling.enabled }}
-  replicas: {{ .Values.replicaCount }}
-  {{- end }}
+  replicas: 1
   selector:
     matchLabels:
-      {{- include "fastapiapp.selectorLabels" . | nindent 6 }}
+      app: cast-db
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
-      annotations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
       labels:
-        {{- include "fastapiapp.selectorLabels" . | nindent 8 }}
+        app: cast-db
     spec:
-      {{- with .Values.imagePullSecrets }}
-      imagePullSecrets:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      serviceAccountName: {{ include "fastapiapp.serviceAccountName" . }}
-      securityContext:
-        {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
-        - name: {{ .Chart.Name }}
-          securityContext:
-            {{- toYaml .Values.securityContext | nindent 12 }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+        - name: cast-db
+          image: postgres:12.1-alpine
+          env:
+            - name: POSTGRES_USER
+              value: {{ .Values.castDb.user | quote }}
+            - name: POSTGRES_PASSWORD
+              value: {{ .Values.castDb.password | quote }}
+            - name: POSTGRES_DB
+              value: {{ .Values.castDb.name | quote }}
           ports:
-            - name: http
-              containerPort: 8000
-              protocol: TCP
-          livenessProbe:
-            httpGet:
-              path: /api/v1/checkapi
-              port: http
-          readinessProbe:
-            httpGet:
-              path: /api/v1/checkapi
-              port: http
-          resources:
-            {{- toYaml .Values.resources | nindent 12 }}
-      {{- with .Values.nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.affinity }}
-      affinity:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.tolerations }}
-      tolerations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+            - containerPort: 5432
+          volumeMounts:
+            - name: cast-db-data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: cast-db-data
+          emptyDir: {}
+---
+# ════════════════════════════════
+# cast-service (FastAPI)
+# ════════════════════════════════
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cast-service
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cast-service
+  template:
+    metadata:
+      labels:
+        app: cast-service
+    spec:
+      containers:
+        - name: cast-service
+          image: "{{ .Values.castService.image.repository }}:{{ .Values.castService.image.tag }}"
+          imagePullPolicy: {{ .Values.castService.image.pullPolicy }}
+          command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URI
+              value: "postgresql://{{ .Values.castDb.user }}:{{ .Values.castDb.password }}@cast-db/{{ .Values.castDb.name }}"
+---
+# ════════════════════════════════
+# movie-db (Postgres)
+# ════════════════════════════════
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: movie-db
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: movie-db
+  template:
+    metadata:
+      labels:
+        app: movie-db
+    spec:
+      containers:
+        - name: movie-db
+          image: postgres:12.1-alpine
+          env:
+            - name: POSTGRES_USER
+              value: {{ .Values.movieDb.user | quote }}
+            - name: POSTGRES_PASSWORD
+              value: {{ .Values.movieDb.password | quote }}
+            - name: POSTGRES_DB
+              value: {{ .Values.movieDb.name | quote }}
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: movie-db-data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: movie-db-data
+          emptyDir: {}
+---
+# ════════════════════════════════
+# movie-service (FastAPI)
+# ════════════════════════════════
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: movie-service
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: movie-service
+  template:
+    metadata:
+      labels:
+        app: movie-service
+    spec:
+      containers:
+        - name: movie-service
+          image: "{{ .Values.movieService.image.repository }}:{{ .Values.movieService.image.tag }}"
+          imagePullPolicy: {{ .Values.movieService.image.pullPolicy }}
+          command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URI
+              value: "postgresql://{{ .Values.movieDb.user }}:{{ .Values.movieDb.password }}@movie-db/{{ .Values.movieDb.name }}"
+            - name: CAST_SERVICE_HOST_URL
+              value: "http://cast-service:8000/api/v1/casts/"
+---
+# ════════════════════════════════
+# nginx (reverse proxy)
+# ════════════════════════════════
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:latest
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: nginx-config

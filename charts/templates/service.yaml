@@ -1,16 +1,67 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "fastapiapp.fullname" . }}
-  labels:
-    {{- include "fastapiapp.labels" . | nindent 4 }}
+  name: cast-db
+  namespace: {{ .Release.Namespace }}
 spec:
-  type: {{ .Values.service.type }}
-  ports:
-    - port: {{ .Values.service.port }}
-      targetPort: {{ .Values.service.targetPort }}
-      nodePort: {{ .Values.service.nodePort }}
-      protocol: TCP
-      name: http
   selector:
-    {{- include "fastapiapp.selectorLabels" . | nindent 4 }}
+    app: cast-db
+  ports:
+    - port: 5432
+      targetPort: 5432
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cast-service
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: cast-service
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: movie-db
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: movie-db
+  ports:
+    - port: 5432
+      targetPort: 5432
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: movie-service
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: movie-service
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP
+---
+# nginx is the only externally exposed service
+# NodePort lets you hit it from outside the cluster at port 30080
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: nginx
+  type: NodePort
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080

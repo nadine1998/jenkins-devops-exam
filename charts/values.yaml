@@ -1,85 +1,44 @@
-# Default values for fastapiapp.
-# This is a YAML-formatted file.
-# Declare variables to be passed into your templates.
+# ── Image settings ──────────────────────────────────────────
+# These are overridden by Jenkins via --set image.tag=<SHA>
+movieService:
+  image:
+    repository: DOCKERHUB_USER/movie-service
+    tag: latest
+    pullPolicy: Always
+  port: 8000
 
-replicaCount: 3
+castService:
+  image:
+    repository: DOCKERHUB_USER/cast-service
+    tag: latest
+    pullPolicy: Always
+  port: 8000
 
-image:
-  repository: sajjadhz/fastapiapp
-  pullPolicy: IfNotPresent
-  # Overrides the image tag whose default is the chart appVersion.
-  tag: "latest"
+# ── Database credentials ─────────────────────────────────────
+movieDb:
+  user: movie_db_username
+  password: movie_db_password
+  name: movie_db_dev
 
-imagePullSecrets: 
-  - name: "regcred"
-nameOverride: ""
-fullnameOverride: ""
+castDb:
+  user: cast_db_username
+  password: cast_db_password
+  name: cast_db_dev
 
-serviceAccount:
-  # Specifies whether a service account should be created
-  create: true
-  # Annotations to add to the service account
-  annotations: {}
-  # The name of the service account to use.
-  # If not set and create is true, a name is generated using the fullname template
-  name: ""
+# ── Nginx ────────────────────────────────────────────────────
+nginx:
+  port: 8080
 
-podAnnotations: {}
 
-podSecurityContext: {}
-  # fsGroup: 2000
+---
 
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+## `charts/templates/_helpers.tpl`
+Keep the existing one or replace with this minimal version:
 
-service:
-  type: NodePort
-  port: 80
-  nodePort: 30007  
-  targetPort: 8000
+{{- define "exam-jenkins.fullname" -}}
+{{- .Release.Name | trunc 63 | trimSuffix "-" }}
+{{- end }}
 
-ingress:
-  enabled: false
-  className: ""
-  annotations: {}
-    # kubernetes.io/ingress.class: nginx
-    # kubernetes.io/tls-acme: "true"
-  hosts:
-    - host: chart-example.local
-      paths:
-        - path: /
-          pathType: ImplementationSpecific
-  tls: []
-  #  - secretName: chart-example-tls
-  #    hosts:
-  #      - chart-example.local
-
-resources: {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-  # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
-
-autoscaling:
-  enabled: false
-  minReplicas: 1
-  maxReplicas: 100
-  targetCPUUtilizationPercentage: 80
-  # targetMemoryUtilizationPercentage: 80
-
-nodeSelector: {}
-
-tolerations: []
-
-affinity: {}
+{{- define "exam-jenkins.namespace" -}}
+{{- .Release.Namespace }}
+{{- end }}
