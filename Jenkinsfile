@@ -54,15 +54,10 @@ pipeline {
 
         stage('Deploy to DEV') {
             steps {
-                withCredentials([file(
-                    credentialsId: "${KUBECONFIG_CREDS}",
-                    variable: 'KUBECONFIG'
-                )]) {
+                withCredentials([file(credentialsId: "${KUBECONFIG_CREDS}", variable: 'KUBECONFIG')]) {
                     script {
                         echo "Deploying to namespace: dev"
-
                         sh "kubectl get namespace dev || kubectl create namespace dev"
-
                         sh """
                             helm upgrade --install exam-jenkins ./charts \
                                 --namespace dev \
@@ -70,10 +65,9 @@ pipeline {
                                 --set movieService.image.tag=${env.IMAGE_TAG} \
                                 --set castService.image.repository=${CAST_IMAGE} \
                                 --set castService.image.tag=${env.IMAGE_TAG} \
-                                --wait \
-                                --timeout 120s
+                                --set nginx.nodePort=30080 \
+                                --wait --timeout 120s
                         """
-
                         echo "DEV deployment complete."
                     }
                 }
@@ -82,15 +76,10 @@ pipeline {
 
         stage('Deploy to QA') {
             steps {
-                withCredentials([file(
-                    credentialsId: "${KUBECONFIG_CREDS}",
-                    variable: 'KUBECONFIG'
-                )]) {
+                withCredentials([file(credentialsId: "${KUBECONFIG_CREDS}", variable: 'KUBECONFIG')]) {
                     script {
                         echo "Deploying to namespace: qa"
-
                         sh "kubectl get namespace qa || kubectl create namespace qa"
-
                         sh """
                             helm upgrade --install exam-jenkins ./charts \
                                 --namespace qa \
@@ -98,27 +87,21 @@ pipeline {
                                 --set movieService.image.tag=${env.IMAGE_TAG} \
                                 --set castService.image.repository=${CAST_IMAGE} \
                                 --set castService.image.tag=${env.IMAGE_TAG} \
-                                --wait \
-                                --timeout 120s
+                                --set nginx.nodePort=30081 \
+                                --wait --timeout 120s
                         """
-
                         echo "QA deployment complete."
                     }
                 }
             }
-        }
+        }   
 
         stage('Deploy to Staging') {
             steps {
-                withCredentials([file(
-                    credentialsId: "${KUBECONFIG_CREDS}",
-                    variable: 'KUBECONFIG'
-                )]) {
+                withCredentials([file(credentialsId: "${KUBECONFIG_CREDS}", variable: 'KUBECONFIG')]) {
                     script {
                         echo "Deploying to namespace: staging"
-
                         sh "kubectl get namespace staging || kubectl create namespace staging"
-
                         sh """
                             helm upgrade --install exam-jenkins ./charts \
                                 --namespace staging \
@@ -126,40 +109,24 @@ pipeline {
                                 --set movieService.image.tag=${env.IMAGE_TAG} \
                                 --set castService.image.repository=${CAST_IMAGE} \
                                 --set castService.image.tag=${env.IMAGE_TAG} \
-                                --wait \
-                                --timeout 120s
+                                --set nginx.nodePort=30082 \
+                                --wait --timeout 120s
                         """
-
                         echo "Staging deployment complete."
                     }
                 }
             }
         }
-
         stage('Deploy to Production') {
-            when {
-
-                branch 'master'
-            }
+            when { branch 'master' }
             steps {
-
                 timeout(time: 30, unit: 'MINUTES') {
-                    input(
-                        message: 'Staging looks good. Deploy to PRODUCTION?',
-                        ok: 'Deploy to PROD',
-                        submitter: 'admin,'
-                    )
+                    input(message: 'Staging looks good. Deploy to PRODUCTION?', ok: 'Deploy to PROD')
                 }
-
-                withCredentials([file(
-                    credentialsId: "${KUBECONFIG_CREDS}",
-                    variable: 'KUBECONFIG'
-                )]) {
+                withCredentials([file(credentialsId: "${KUBECONFIG_CREDS}", variable: 'KUBECONFIG')]) {
                     script {
                         echo "Human approved — deploying to namespace: prod"
-
                         sh "kubectl get namespace prod || kubectl create namespace prod"
-
                         sh """
                             helm upgrade --install exam-jenkins ./charts \
                                 --namespace prod \
@@ -167,10 +134,9 @@ pipeline {
                                 --set movieService.image.tag=${env.IMAGE_TAG} \
                                 --set castService.image.repository=${CAST_IMAGE} \
                                 --set castService.image.tag=${env.IMAGE_TAG} \
-                                --wait \
-                                --timeout 180s
+                                --set nginx.nodePort=30083 \
+                                --wait --timeout 180s
                         """
-
                         echo "PRODUCTION deployment complete. Tag deployed: ${env.IMAGE_TAG}"
                     }
                 }

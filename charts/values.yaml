@@ -28,8 +28,7 @@ castDb:
 # ── Nginx ────────────────────────────────────────────────────
 nginx:
   port: 8080
-
-
+  nodePort: 30080
 ---
 
 ## `charts/templates/_helpers.tpl`
